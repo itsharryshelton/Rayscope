@@ -1,0 +1,7 @@
+* text=auto
+# gofmt requires LF; keep Go sources LF even with core.autocrlf=true
+*.go text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf
+*.png binary
+*.ico binary

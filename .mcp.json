@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "rayscope": {
+      "command": "./build/bin/rayscope-cli.exe",
+      "args": ["mcp"]
+    }
+  }
+}

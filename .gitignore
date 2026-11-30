@@ -1,0 +1,41 @@
+# build output
+build/bin/
+*.exe
+*.syso
+*.test
+*.out
+coverage*
+go.work
+go.work.sum
+# Wails-generated JS/TS bindings (UI calls window.go.app.App directly)
+frontend/wailsjs/
+# editor / OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store
+
+# Rayscope data, in case RAYSCOPE_HOME points inside the repo
+/history/
+/suites/
+/customers/
+/reports/
+*.cfhome/
+*.cfhist/
+
+# user exports / CI output (test fixtures stay tracked)
+*.har
+!internal/har/testdata/*.har
+junit*.xml
+
+# credentials / local tool state
+.env
+.env.*
+*.key
+*.pfx
+*.p12
+.cloudflare/
+.wrangler/
+.claude/settings.local.json
+CLAUDE.local.md

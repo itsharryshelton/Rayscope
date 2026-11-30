@@ -1,0 +1,97 @@
+package probe
+
+import "strings"
+
+// coloNames maps IATA airport codes (used by Cloudflare colos, CloudFront POPs
+// and Fastly POPs) to a human location. Not exhaustive; unknown codes are shown raw.
+var coloNames = map[string]string{
+	// Europe
+	"LHR": "London, GB", "LON": "London, GB", "MAN": "Manchester, GB", "EDI": "Edinburgh, GB",
+	"DUB": "Dublin, IE", "ORK": "Cork, IE", "AMS": "Amsterdam, NL", "BRU": "Brussels, BE",
+	"CDG": "Paris, FR", "MRS": "Marseille, FR", "LYS": "Lyon, FR", "FRA": "Frankfurt, DE",
+	"DUS": "Düsseldorf, DE", "HAM": "Hamburg, DE", "MUC": "Munich, DE", "TXL": "Berlin, DE",
+	"BER": "Berlin, DE", "STR": "Stuttgart, DE", "ZRH": "Zurich, CH", "GVA": "Geneva, CH",
+	"VIE": "Vienna, AT", "PRG": "Prague, CZ", "WAW": "Warsaw, PL", "KRK": "Kraków, PL",
+	"BUD": "Budapest, HU", "OTP": "Bucharest, RO", "SOF": "Sofia, BG", "BEG": "Belgrade, RS",
+	"ZAG": "Zagreb, HR", "LJU": "Ljubljana, SI", "ATH": "Athens, GR", "SKG": "Thessaloniki, GR",
+	"IST": "Istanbul, TR", "ADB": "Izmir, TR", "MAD": "Madrid, ES", "BCN": "Barcelona, ES",
+	"LIS": "Lisbon, PT", "MXP": "Milan, IT", "MIL": "Milan, IT", "FCO": "Rome, IT",
+	"PMO": "Palermo, IT", "CPH": "Copenhagen, DK", "ARN": "Stockholm, SE", "GOT": "Gothenburg, SE",
+	"OSL": "Oslo, NO", "HEL": "Helsinki, FI", "RIX": "Riga, LV", "TLL": "Tallinn, EE",
+	"VNO": "Vilnius, LT", "KBP": "Kyiv, UA", "KIV": "Chișinău, MD", "LUX": "Luxembourg, LU",
+	"DME": "Moscow, RU", "LED": "St Petersburg, RU", "KEF": "Reykjavík, IS", "MLA": "Malta, MT",
+	"LCA": "Larnaca, CY", "TBS": "Tbilisi, GE", "EVN": "Yerevan, AM", "GYD": "Baku, AZ",
+	"SVQ": "Seville, ES", "AGP": "Málaga, ES", "VLC": "Valencia, ES", "BOD": "Bordeaux, FR",
+	"BTS": "Bratislava, SK", "SJJ": "Sarajevo, BA", "TIA": "Tirana, AL", "SKP": "Skopje, MK",
+	// North America
+	"IAD": "Ashburn, VA, US", "EWR": "Newark, NJ, US", "JFK": "New York, NY, US",
+	"LGA": "New York, NY, US", "BOS": "Boston, MA, US", "PHL": "Philadelphia, PA, US",
+	"PIT": "Pittsburgh, PA, US", "ORD": "Chicago, IL, US", "DTW": "Detroit, MI, US",
+	"CLT": "Charlotte, NC, US", "ATL": "Atlanta, GA, US", "MIA": "Miami, FL, US",
+	"TPA": "Tampa, FL, US", "MCO": "Orlando, FL, US", "JAX": "Jacksonville, FL, US",
+	"DFW": "Dallas, TX, US", "IAH": "Houston, TX, US", "AUS": "Austin, TX, US",
+	"SAT": "San Antonio, TX, US", "MCI": "Kansas City, MO, US", "STL": "St. Louis, MO, US",
+	"MSP": "Minneapolis, MN, US", "DEN": "Denver, CO, US", "SLC": "Salt Lake City, UT, US",
+	"PHX": "Phoenix, AZ, US", "LAS": "Las Vegas, NV, US", "LAX": "Los Angeles, CA, US",
+	"SAN": "San Diego, CA, US", "SJC": "San Jose, CA, US", "SFO": "San Francisco, CA, US",
+	"SMF": "Sacramento, CA, US", "SEA": "Seattle, WA, US", "PDX": "Portland, OR, US",
+	"BNA": "Nashville, TN, US", "MEM": "Memphis, TN, US", "IND": "Indianapolis, IN, US",
+	"CMH": "Columbus, OH, US", "CLE": "Cleveland, OH, US", "RIC": "Richmond, VA, US",
+	"ORF": "Norfolk, VA, US", "BUF": "Buffalo, NY, US", "OMA": "Omaha, NE, US",
+	"ABQ": "Albuquerque, NM, US", "HNL": "Honolulu, HI, US", "ANC": "Anchorage, AK, US",
+	"BGR": "Bangor, ME, US", "OKC": "Oklahoma City, OK, US", "RDU": "Raleigh, NC, US",
+	"BWI": "Baltimore, MD, US", "MSY": "New Orleans, LA, US", "BOI": "Boise, ID, US",
+	"YYZ": "Toronto, CA", "YUL": "Montréal, CA", "YVR": "Vancouver, CA", "YYC": "Calgary, CA",
+	"YEG": "Edmonton, CA", "YWG": "Winnipeg, CA", "YOW": "Ottawa, CA", "YHZ": "Halifax, CA",
+	"YXE": "Saskatoon, CA", "MEX": "Mexico City, MX", "GDL": "Guadalajara, MX",
+	"QRO": "Querétaro, MX", "MTY": "Monterrey, MX",
+	// Latin America & Caribbean
+	"GRU": "São Paulo, BR", "GIG": "Rio de Janeiro, BR", "POA": "Porto Alegre, BR",
+	"CWB": "Curitiba, BR", "FOR": "Fortaleza, BR", "BSB": "Brasília, BR", "SSA": "Salvador, BR",
+	"REC": "Recife, BR", "CNF": "Belo Horizonte, BR", "VCP": "Campinas, BR", "FLN": "Florianópolis, BR",
+	"EZE": "Buenos Aires, AR", "COR": "Córdoba, AR", "SCL": "Santiago, CL", "LIM": "Lima, PE",
+	"BOG": "Bogotá, CO", "MDE": "Medellín, CO", "UIO": "Quito, EC", "GYE": "Guayaquil, EC",
+	"PTY": "Panama City, PA", "SJO": "San José, CR", "GUA": "Guatemala City, GT",
+	"TGU": "Tegucigalpa, HN", "SDQ": "Santo Domingo, DO", "SJU": "San Juan, PR",
+	"KIN": "Kingston, JM", "POS": "Port of Spain, TT", "CUR": "Curaçao, CW", "ASU": "Asunción, PY",
+	"MVD": "Montevideo, UY", "LPB": "La Paz, BO", "CCS": "Caracas, VE", "GEO": "Georgetown, GY",
+	"PBM": "Paramaribo, SR", "BGI": "Bridgetown, BB", "NAS": "Nassau, BS",
+	// Asia Pacific
+	"NRT": "Tokyo, JP", "HND": "Tokyo, JP", "KIX": "Osaka, JP", "FUK": "Fukuoka, JP",
+	"OKA": "Naha, JP", "ICN": "Seoul, KR", "GMP": "Seoul, KR", "HKG": "Hong Kong, HK",
+	"TPE": "Taipei, TW", "KHH": "Kaohsiung, TW", "SIN": "Singapore, SG", "KUL": "Kuala Lumpur, MY",
+	"JHB": "Johor Bahru, MY", "BKK": "Bangkok, TH", "CNX": "Chiang Mai, TH", "HAN": "Hanoi, VN",
+	"SGN": "Ho Chi Minh City, VN", "MNL": "Manila, PH", "CEB": "Cebu, PH", "CGK": "Jakarta, ID",
+	"DPS": "Denpasar, ID", "SUB": "Surabaya, ID", "PNH": "Phnom Penh, KH", "VTE": "Vientiane, LA",
+	"RGN": "Yangon, MM", "BOM": "Mumbai, IN", "DEL": "New Delhi, IN", "MAA": "Chennai, IN",
+	"BLR": "Bangalore, IN", "HYD": "Hyderabad, IN", "CCU": "Kolkata, IN", "AMD": "Ahmedabad, IN",
+	"COK": "Kochi, IN", "NAG": "Nagpur, IN", "PNQ": "Pune, IN", "CMB": "Colombo, LK",
+	"KTM": "Kathmandu, NP", "DAC": "Dhaka, BD", "KHI": "Karachi, PK", "LHE": "Lahore, PK",
+	"ISB": "Islamabad, PK", "MLE": "Malé, MV", "ULN": "Ulaanbaatar, MN", "TAS": "Tashkent, UZ",
+	"ALA": "Almaty, KZ", "NQZ": "Astana, KZ", "FRU": "Bishkek, KG",
+	"SYD": "Sydney, AU", "MEL": "Melbourne, AU", "BNE": "Brisbane, AU", "PER": "Perth, AU",
+	"ADL": "Adelaide, AU", "CBR": "Canberra, AU", "AKL": "Auckland, NZ", "CHC": "Christchurch, NZ",
+	"NOU": "Nouméa, NC", "PPT": "Papeete, PF", "GUM": "Hagåtña, GU", "SUV": "Suva, FJ",
+	"PEK": "Beijing, CN", "PVG": "Shanghai, CN", "SHA": "Shanghai, CN", "CAN": "Guangzhou, CN",
+	"SZX": "Shenzhen, CN", "CTU": "Chengdu, CN", "MFM": "Macau, MO",
+	// Middle East & Africa
+	"DXB": "Dubai, AE", "AUH": "Abu Dhabi, AE", "DOH": "Doha, QA", "BAH": "Manama, BH",
+	"KWI": "Kuwait City, KW", "MCT": "Muscat, OM", "RUH": "Riyadh, SA", "JED": "Jeddah, SA",
+	"DMM": "Dammam, SA", "AMM": "Amman, JO", "BEY": "Beirut, LB", "TLV": "Tel Aviv, IL",
+	"HFA": "Haifa, IL", "BGW": "Baghdad, IQ", "EBL": "Erbil, IQ", "BSR": "Basra, IQ",
+	"CAI": "Cairo, EG", "JNB": "Johannesburg, ZA", "CPT": "Cape Town, ZA", "DUR": "Durban, ZA",
+	"LOS": "Lagos, NG", "ABV": "Abuja, NG", "ACC": "Accra, GH", "NBO": "Nairobi, KE",
+	"MBA": "Mombasa, KE", "DAR": "Dar es Salaam, TZ", "KGL": "Kigali, RW", "EBB": "Kampala, UG",
+	"ADD": "Addis Ababa, ET", "DKR": "Dakar, SN", "ABJ": "Abidjan, CI", "CMN": "Casablanca, MA",
+	"RBA": "Rabat, MA", "ALG": "Algiers, DZ", "TUN": "Tunis, TN", "LAD": "Luanda, AO",
+	"MPM": "Maputo, MZ", "HRE": "Harare, ZW", "LUN": "Lusaka, ZM", "GBE": "Gaborone, BW",
+	"WDH": "Windhoek, NA", "MRU": "Port Louis, MU", "RUN": "Saint-Denis, RE", "TNR": "Antananarivo, MG",
+	"JIB": "Djibouti, DJ", "FIH": "Kinshasa, CD", "DLA": "Douala, CM", "OUA": "Ouagadougou, BF",
+	"COO": "Cotonou, BJ", "LFW": "Lomé, TG", "BKO": "Bamako, ML", "FNA": "Freetown, SL",
+	"ROB": "Monrovia, LR", "NJF": "Najaf, IQ", "ISU": "Sulaymaniyah, IQ", "XNH": "Nasiriyah, IQ",
+}
+
+// ColoName returns a location for an IATA-style code, or "" if unknown.
+func ColoName(code string) string {
+	return coloNames[strings.ToUpper(strings.TrimSpace(code))]
+}

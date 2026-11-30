@@ -1,0 +1,18 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "Rayscope",
+  "outputfilename": "rayscope",
+  "frontend:dir": "frontend",
+  "frontend:install": "",
+  "frontend:build": "",
+  "wailsjsdir": "./frontend",
+  "author": {
+    "name": "Harry Shelton"
+  },
+  "info": {
+    "productName": "Rayscope",
+    "productVersion": "1.0.0",
+    "comments": "HTTP / TLS / DNS / WAF testing for edge engineers",
+    "copyright": "Copyright 2026 Harry Shelton. Licensed under the Apache License 2.0."
+  }
+}
