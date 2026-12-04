@@ -195,4 +195,4 @@ Issues and pull requests are welcome at https://github.com/itsharryshelton/Raysc
 Apache License 2.0. See [LICENSE](LICENSE).
 
 
-[![M8ven Score](https://m8ven.ai/badge/mcp/itsharryshelton/rayscope)](https://m8ven.ai/mcp/itsharryshelton/rayscope?s=readme)
+[![M8ven Score](https://m8ven.ai/badge/mcp/itsharryshelton-rayscope-fmuuc6?v=f1de47c0b0261cfeb0fb77ed97bf79d6)](https://m8ven.ai/mcp/itsharryshelton-rayscope-fmuuc6?s=readme)
